@@ -46,7 +46,7 @@ LIVE = []  # sessions to kill if a run fails
 TERMINAL_NAMES = ("TERM_PROGRAM", "TERM_PROGRAM_VERSION", "__CFBundleIdentifier",
                   "TERM_SESSION_ID", "ITERM_SESSION_ID", "WARP_FOCUS_URL",
                   "WARP_TERMINAL_SESSION_UUID", "WEZTERM_PANE", "KITTY_WINDOW_ID",
-                  "KITTY_LISTEN_ON", "TMUX", "TMUX_PANE")
+                  "KITTY_LISTEN_ON", "TMUX", "TMUX_PANE", "REX_BLOCK", "REX_SERVER")
 CONFIG = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
 
 

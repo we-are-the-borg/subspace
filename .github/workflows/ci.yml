@@ -96,12 +96,12 @@ jobs:
             # Every other one with terminal identifiers (contract §4).
             i=$((i + 1))
             if [ $((i % 2)) -eq 0 ]; then
-              TERM_PROGRAM=ci TMUX_PANE=%0 WARP_FOCUS_URL='warp://session/a"b\c' \
+              TERM_PROGRAM=ci TMUX_PANE=%0 WARP_FOCUS_URL='warp://session/a"b\c' REX_BLOCK=block:0 REX_SERVER='unix:///x%20y/server.sock' \
                 SUBSPACE_DIR="$RUNNER_TEMP/root" sh "$RUNNER_TEMP/dist/$source/scripts/spool.sh" "$source" < "$f"
             else
               env -u TERM_PROGRAM -u TERM_PROGRAM_VERSION -u __CFBundleIdentifier -u TERM_SESSION_ID \
                 -u ITERM_SESSION_ID -u WARP_FOCUS_URL -u WARP_TERMINAL_SESSION_UUID -u WEZTERM_PANE \
-                -u KITTY_WINDOW_ID -u KITTY_LISTEN_ON -u TMUX -u TMUX_PANE \
+                -u KITTY_WINDOW_ID -u KITTY_LISTEN_ON -u TMUX -u TMUX_PANE -u REX_BLOCK -u REX_SERVER \
                 SUBSPACE_DIR="$RUNNER_TEMP/root" sh "$RUNNER_TEMP/dist/$source/scripts/spool.sh" "$source" < "$f"
             fi
           done

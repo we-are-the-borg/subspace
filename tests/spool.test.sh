@@ -15,9 +15,9 @@ unset SUBSPACE_DIR CLAUDE_PLUGIN_DATA PLUGIN_DATA CLAUDE_PLUGIN_OPTION_RETENTION
 # Nor the terminal's identifiers (contract §4), e.g. Warp's or tmux's.
 terminal_vars="TERM_PROGRAM TERM_PROGRAM_VERSION __CFBundleIdentifier TERM_SESSION_ID
   ITERM_SESSION_ID WARP_FOCUS_URL WARP_TERMINAL_SESSION_UUID WEZTERM_PANE
-  KITTY_WINDOW_ID KITTY_LISTEN_ON TMUX TMUX_PANE"
+  KITTY_WINDOW_ID KITTY_LISTEN_ON TMUX TMUX_PANE REX_BLOCK REX_SERVER"
 # shellcheck disable=SC2086
-unset $terminal_vars
+unset $terminal_vars REX_BIN_DIR REX_SESSION
 
 tmp=$(mktemp -d)
 trap 'chmod -R u+w "$tmp" 2>/dev/null; rm -rf "$tmp"' EXIT
@@ -127,6 +127,19 @@ f=$(events)
 want=
 for n in $terminal_vars; do want="$want${want:+,}\"$n\":\"v-$n\""; done
 check 'grep -Fq ",\"terminal\":{$want},\"payload\":" "$f"' "not every name copied: $(cat "$f")"
+done_test
+
+setup terminal-rex
+# Rex's block and server (percent-encoded socket URL) are copied in list order; its other variables never.
+(
+  export REX_SERVER='unix:///Users/user/Library/Application%20Support/rex/server.sock' \
+    REX_BLOCK=block:00000000-0000-0000-0000-000000000000 TERM_PROGRAM=rex \
+    REX_BIN_DIR=/Applications/Rex.app/Contents/Resources/bin REX_SESSION=session:1
+  payload '{"hook_event_name":"Stop"}'
+)
+f=$(events)
+check 'grep -Fq ",\"terminal\":{\"TERM_PROGRAM\":\"rex\",\"REX_BLOCK\":\"block:00000000-0000-0000-0000-000000000000\",\"REX_SERVER\":\"unix:///Users/user/Library/Application%20Support/rex/server.sock\"},\"payload\":" "$f"' \
+  "bad Rex terminal: $(cat "$f")"
 done_test
 
 setup terminal-skipped
