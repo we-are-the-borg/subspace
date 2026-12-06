@@ -6,14 +6,14 @@ body:
     id: agent
     attributes:
       label: Agent
-      options: [Claude Code, Codex]
+      options: [Claude Code, Codex, Antigravity]
     validations:
       required: true
   - type: input
     id: versions
     attributes:
       label: Versions
-      description: Agent version (`claude --version` / `codex --version`), subspace version (`plugin.json` in the plugin data folder) and macOS version.
+      description: Agent version (`claude --version` / `codex --version` / `agy --version`, or the Antigravity App version), subspace version (`plugin.json` in the plugin data folder) and macOS version.
     validations:
       required: true
   - type: textarea

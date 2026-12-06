@@ -27,12 +27,12 @@ In this repo:
 - `tools/sync.sh`: copies `core/`, the shared `schema/*.json` plus `schema/<source>/` and each adapter's `model/<source>*.json` into the adapters. Keep source-specific things out of the shared files: every change to them releases every adapter
 - `tools/e2e/check.sh`: checks a day folder of a real install against the contract and the fixtures' payload keys (Claude Code)
 - `tools/hook-capture/<source>/`: throwaway project that records the subscribed hook events under `captures/` (source of the fixtures). Claude Code also records the session status files (`watch-sessions.py`) and has a driver that plays the runs in a pseudo-terminal (`drive-session-runs.py`); Codex also records the writer lock files (`watch-locks.py`, runs played by `drive-lock-runs.py`)
-- `.claude/workflow.md`: optional maintainer tooling, not needed to contribute. The profile of this repo for `/grmlin:ticket` from the Claude Code plugin `grmlin` (`.claude/README.md`). It never commits or pushes; it ends with a proposed PR title and body
+- `.claude/workflow.md`: optional maintainer tooling, not needed to contribute. The profile of this repo for `/grmlin:ticket` from the Claude Code plugin `grmlin` (`.claude/README.md`). It commits, pushes and opens the PR, but never merges
 
 ## Rules
 
 - **Never steer:** every hook runs async wherever the agent allows it, every script exits 0 and writes nothing to stdout or stderr. No hook may return decision fields or anything the agent reads as context.
-- **No runtime dependencies** in the hook script: POSIX `sh` and standard utilities only, no `node`, `jq` or `python`.
+- **No runtime dependencies** in the hook script: POSIX `sh` and standard utilities only, no `node`, `jq` or `python`. It must stay fast enough to run synchronously (the speed test in `tests/spool.test.sh`).
 - **Pass raw data only:** the payload is kept byte for byte. All interpretation happens in the apps, guided by the mapping documents (`model/`), which subspace ships but never applies in the hook.
 - **No hooks that replace behavior.** See `docs/events/<source>.md`. Before subscribing to a new event, check in the agent's hooks reference (or source) that registering it alone changes nothing, and record the result there.
 - **Agent-neutral core:** `core/spool.sh` knows no agent; the source comes as its argument (the SessionStart hook adds `session-start`). Agent specifics live in the adapter and in the contract's per-source sections.
