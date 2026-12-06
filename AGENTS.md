@@ -32,7 +32,7 @@ In this repo:
 ## Rules
 
 - **Never steer:** every hook runs async wherever the agent allows it, every script exits 0 and writes nothing to stdout or stderr. No hook may return decision fields or anything the agent reads as context.
-- **No runtime dependencies** in the hook script: POSIX `sh` and standard utilities only, no `node`, `jq` or `python`.
+- **No runtime dependencies** in the hook script: POSIX `sh` and standard utilities only, no `node`, `jq` or `python`. It must stay fast enough to run synchronously (the speed test in `tests/spool.test.sh`).
 - **Pass raw data only:** the payload is kept byte for byte. All interpretation happens in the apps, guided by the mapping documents (`model/`), which subspace ships but never applies in the hook.
 - **No hooks that replace behavior.** See `docs/events/<source>.md`. Before subscribing to a new event, check in the agent's hooks reference (or source) that registering it alone changes nothing, and record the result there.
 - **Agent-neutral core:** `core/spool.sh` knows no agent; the source comes as its argument (the SessionStart hook adds `session-start`). Agent specifics live in the adapter and in the contract's per-source sections.

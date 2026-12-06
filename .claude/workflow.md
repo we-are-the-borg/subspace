@@ -27,10 +27,6 @@ GitHub `we-are-the-borg/subspace`. Everything is English: code, comments, docs, 
 - **Manual check** here means a **consumer check**: a check in the consumer apps or on a real install (`tools/e2e/`), with what to look for.
 - **Decisions** live in `AGENTS.md`, `docs/contract.md` and the plan in `$main_repo_path/tasks/todo.md`.
 
-## Branch and worktree
-
-Plugin defaults (worktree under `~/.worktrees/subspace/`, branch `ticket/<nr>-<slug>`, no upstream).
-
 ## Models
 
 - Sonnet: docs that only restate a decided change, tests for already specified behavior, curating a capture into `fixtures/` by an exact recipe, entering texts.
@@ -43,8 +39,9 @@ Plugin defaults (worktree under `~/.worktrees/subspace/`, branch `ticket/<nr>-<s
 
 ## Commit and PR
 
-Plugin defaults (commit per task, push and PR after `ship`, never merge), with these deltas:
+Plugin defaults (commit per task, push and PR after `ship`), with these deltas:
 
+- **Never merge:** the maintainer merges.
 - **No attribution** in commit messages or PR bodies: no `Co-Authored-By`, `Claude-Session` or "Generated with" lines.
 - **PR title:** `feat(contract): …` for changes the apps must know about, `!` for breaking. It becomes the squash commit and drives release-please: the PR body says which adapters it releases and how.
 - **PR body:** the contract impact; the consumer check as checkboxes; `Refs #<nr>` instead of `Closes #<nr>` if parts of the issue stay open (e.g. captures the maintainer still has to make).
@@ -64,7 +61,7 @@ The consumer check the maintainer still has to do.
 
 ## Reviewer
 
-- Verification chain: every line under **Verification** in `AGENTS.md` that applies to the touched parts. For a change to the hook, also run it under `dash`, feed it a real fixture to see the file it writes, and check for locale-dependent ranges; the speed test in `tests/spool.test.sh` must still pass.
+- Verification chain: every line under **Verification** in `AGENTS.md` that applies to the touched parts. For a change to the hook, also run it under `dash`, feed it a real fixture to see the file it writes, and check for locale-dependent ranges.
 - Commands you run may only write to temporary folders (`mktemp -d`) and to the adapter copies `sh tools/sync.sh` rewrites. If the sync changes any copy, the copies were stale: that is a finding.
 - Tests must be backed by real captures in `fixtures/`, not by hand-made JSON alone. Read new fixtures yourself for personal data; the privacy test doesn't catch names.
 - No contradiction of `AGENTS.md`, the contract or the plan in `$main_repo_path/tasks/todo.md`.
