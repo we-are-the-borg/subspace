@@ -101,7 +101,7 @@ jobs:
             else
               env -u TERM_PROGRAM -u TERM_PROGRAM_VERSION -u __CFBundleIdentifier -u TERM_SESSION_ID \
                 -u ITERM_SESSION_ID -u WARP_FOCUS_URL -u WARP_TERMINAL_SESSION_UUID -u WEZTERM_PANE \
-                -u KITTY_WINDOW_ID -u KITTY_LISTEN_ON -u TMUX -u TMUX_PANE \
+                -u KITTY_WINDOW_ID -u KITTY_LISTEN_ON -u TMUX -u TMUX_PANE -u REX_BLOCK -u REX_SERVER \
                 SUBSPACE_DIR="$RUNNER_TEMP/root" sh "$RUNNER_TEMP/dist/$source/scripts/spool.sh" "$source" < "$f"
             fi
           done

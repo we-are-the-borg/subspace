@@ -42,7 +42,7 @@ for f in "$day"/*.json; do
     elif has("terminal") and ((.terminal | type) != "object" or (.terminal | length) == 0
       or ([.terminal | keys[] | select(IN("TERM_PROGRAM","TERM_PROGRAM_VERSION","__CFBundleIdentifier",
         "TERM_SESSION_ID","ITERM_SESSION_ID","WARP_FOCUS_URL","WARP_TERMINAL_SESSION_UUID","WEZTERM_PANE",
-        "KITTY_WINDOW_ID","KITTY_LISTEN_ON","TMUX","TMUX_PANE") | not)] | length) > 0
+        "KITTY_WINDOW_ID","KITTY_LISTEN_ON","TMUX","TMUX_PANE","REX_BLOCK","REX_SERVER") | not)] | length) > 0
       or ([.terminal[] | select((type != "string") or (test("^[ -~]+$") | not))] | length) > 0)
       then "FAIL terminal \(.terminal)"
     elif .v != 1 then "FAIL v \(.v)"
