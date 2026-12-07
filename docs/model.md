@@ -42,7 +42,7 @@ It is a small **core** with the same meaning for every source (Antigravity diffe
 
 | Field | Type | From the payload | Meaning |
 |---|---|---|---|
-| `kind` | string, always present | `hook_event_name` via a table (§2.1) | Coarse kind with the same meaning in every source that has it (except Antigravity's `turn.stop`, §2.3), else `other`, or `unknown` |
+| `kind` | string, always present | the event name (contract §4: `hook_event_name`; Antigravity: `hookEventName`) via a table (§2.1, Antigravity §13.1) | Coarse kind with the same meaning in every source that has it (except Antigravity's `turn.stop`, §2.3), else `other`, or `unknown` |
 | `session` | non-empty string | `session_id` | The root session; also on subagent/child events (C1-009, X1-010). An Antigravity subagent has a session of its own (§2.3) |
 | `agent` | non-empty string | `agent_id` | Set only on events of a subagent/child thread; absent = the root (C1-009, X1-010 vs. C1-005, X1-007). Never set for Antigravity (§2.3) |
 | `tool_call` | non-empty string | `tool_use_id`, on `PreToolUse`/`PostToolUse` (Claude Code also `PostToolUseFailure`) | Pairs a tool call's pre and post (C1-005/016, X1-003/004) |
@@ -63,6 +63,8 @@ It is a small **core** with the same meaning for every source (Antigravity diffe
 | `compact.start` / `compact.end` | Context compaction starts / ended | `PreCompact`/`PostCompact` (C2-029/033) | `PreCompact`/`PostCompact` (X2-012/013) |
 | `other` | A known event without a shared meaning: read the block's `kind` | all other known hooks | `SubagentStop`, `Interrupt` |
 | `unknown` | A hook the mapping doesn't know | | |
+
+Antigravity's hooks and their core kinds are in §13.1.
 
 Left out of the core on purpose: Claude Code's `SubagentStop` ends a subagent, while Codex's ends one child turn (X1-014 and X1-026 are one child). Codex's `Interrupt` has no Claude Code counterpart. Claude Code's `StopFailure` is unobserved.
 
