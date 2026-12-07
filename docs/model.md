@@ -12,7 +12,7 @@ The result of applying a mapping to one payload looks like this:
           "tool_response":"{\"task_name\":\"/root/alpha\"}","spawn_name":"alpha","spawn_task":"/root/alpha", …}}
 ```
 
-It is a small **core** with the same meaning for every source (Antigravity differs in two places, §2.3), plus **one block per source** (`claude_code`, `codex` or `antigravity`), chosen by the envelope's `source`. Each block has its own kinds, fields and correlation rules. A name is never given two meanings, not across sources and not across hooks of one source.
+It is a small **core** with the same meaning for every source (Antigravity differs in two places, §2.3), plus **one block per source** (`claude_code`, `codex` or `antigravity`), chosen by the envelope's `source`. Each block has its own kinds, fields and correlation rules. A name is never given two meanings, not across sources (apart from Antigravity's two differences, §2.3) and not across hooks of one source.
 
 **What the mapping solves and what it doesn't.** It answers "where is the value": a renamed, moved or newly added key is handled by changing the mapping alone. It doesn't answer "what does it mean": when an event changes its meaning or new semantics arrive (for example a link field that enables a new correlation rule), apps still change their logic.
 
@@ -373,7 +373,7 @@ fixtures/<source>/<version>/<run>/
 
 | | Provided by the mapping | App work |
 |---|---|---|
-| Root/subagent attribution | core `agent` | – |
+| Root/subagent attribution | core `agent`; Antigravity: none, a subagent is a session of its own (§2.3) | Antigravity: linking the subagent's session to its parent (row below) |
 | Tool pairing | core `tool_call` | pairing across files |
 | Permission ↔ call | the match fields (§3.3, §4.3) | matching, ambiguity |
 | Who answers a permission, Codex | `turn_id`, `rollout_path` | reading `turn_context.approvals_reviewer` from the rollout (§4.3) |
