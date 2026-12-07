@@ -12,7 +12,7 @@ The result of applying a mapping to one payload looks like this:
           "tool_response":"{\"task_name\":\"/root/alpha\"}","spawn_name":"alpha","spawn_task":"/root/alpha", …}}
 ```
 
-It is a small **core** with the same meaning for every source, plus **one block per source** (`claude_code`, `codex` or `antigravity`), chosen by the envelope's `source`. Each block has its own kinds, fields and correlation rules. A name is never given two meanings, not across sources and not across hooks of one source.
+It is a small **core** with the same meaning for every source (Antigravity differs in two places, §2.3), plus **one block per source** (`claude_code`, `codex` or `antigravity`), chosen by the envelope's `source`. Each block has its own kinds, fields and correlation rules. A name is never given two meanings, not across sources (apart from Antigravity's two differences, §2.3) and not across hooks of one source.
 
 **What the mapping solves and what it doesn't.** It answers "where is the value": a renamed, moved or newly added key is handled by changing the mapping alone. It doesn't answer "what does it mean": when an event changes its meaning or new semantics arrive (for example a link field that enables a new correlation rule), apps still change their logic.
 
@@ -42,20 +42,20 @@ It is a small **core** with the same meaning for every source, plus **one block 
 
 | Field | Type | From the payload | Meaning |
 |---|---|---|---|
-| `kind` | string, always present | the event name (contract §4: `hook_event_name`; Antigravity: `hookEventName`) via a table (§2.1, Antigravity §13.1) | Coarse kind with the same meaning in every source, else `other`, or `unknown` |
-| `session` | non-empty string | `session_id` | The root session; also on subagent/child events (C1-009, X1-010) |
-| `agent` | non-empty string | `agent_id` | Set only on events of a subagent/child thread; absent = the root (C1-009, X1-010 vs. C1-005, X1-007) |
+| `kind` | string, always present | the event name (contract §4: `hook_event_name`; Antigravity: `hookEventName`) via a table (§2.1, Antigravity §13.1) | Coarse kind with the same meaning in every source that has it (except Antigravity's `turn.stop`, §2.3), else `other`, or `unknown` |
+| `session` | non-empty string | `session_id` | The root session; also on subagent/child events (C1-009, X1-010). An Antigravity subagent has a session of its own (§2.3) |
+| `agent` | non-empty string | `agent_id` | Set only on events of a subagent/child thread; absent = the root (C1-009, X1-010 vs. C1-005, X1-007). Never set for Antigravity (§2.3) |
 | `tool_call` | non-empty string | `tool_use_id`, on `PreToolUse`/`PostToolUse` (Claude Code also `PostToolUseFailure`) | Pairs a tool call's pre and post (C1-005/016, X1-003/004) |
 | `tool` | string | `tool_name` via a table (§2.2), on `PreToolUse`, `PostToolUse`, `PermissionRequest` (Claude Code also `PostToolUseFailure`) | Coarse tool category |
 | `cwd` | string | `cwd` | Working directory, every event (C1-001, X10-001) |
 
 ### 2.1 Core kinds
 
-| Core `kind` | Meaning in both sources | Claude Code hook | Codex hook |
+| Core `kind` | Meaning in every source that has it | Claude Code hook | Codex hook |
 |---|---|---|---|
-| `session.start` | A session started, resumed or restarted after compaction | `SessionStart` (C1-001, C2-032) | `SessionStart` (X1-001, X2-014, X8-001) |
+| `session.start` | A session started, resumed or restarted after compaction (Antigravity: only a new conversation; a `--conversation` resume sends none, A5-001, so any event may open a session, §13.3) | `SessionStart` (C1-001, C2-032) | `SessionStart` (X1-001, X2-014, X8-001) |
 | `turn.start` | A prompt starts a root turn | `UserPromptSubmit` (C1-004, C2-021) | `UserPromptSubmit` (X1-002) |
-| `turn.stop` | A root turn completed normally | `Stop` (C1-020, C2-014) | `Stop` (X1-028, X2-006) |
+| `turn.stop` | A root turn completed normally (Antigravity: only with `fully_idle: true`, §2.3) | `Stop` (C1-020, C2-014) | `Stop` (X1-028, X2-006) |
 | `tool.pre` | A tool call starts | `PreToolUse` (C1-005) | `PreToolUse` (X1-003) |
 | `tool.post` | A tool call ended; says nothing about success | `PostToolUse` (C1-011), `PostToolUseFailure` (S12-009) | `PostToolUse` (X1-004, X1-006) |
 | `permission.request` | The agent waits for an approval of a tool call | `PermissionRequest` (C3-006) | `PermissionRequest` (X2-004) |
@@ -76,14 +76,17 @@ Left out of the core on purpose: Claude Code's `SubagentStop` ends a subagent, w
 | `spawn_agent` | `Agent` (C1-005) | `collaborationspawn_agent` (X1-007) | `invoke_subagent` (A1-023) |
 | `other` | everything else, e.g. `Read` (C3-005) | everything else, e.g. `collaborationwait_agent` (X1-018) | everything else, e.g. `read_file` (A1-005), `send_message` (A1-031) |
 
-A category exists only where a tool exists in both sources. The raw name is the block's `tool_name`.
+A category exists only where a tool exists in at least two sources (§10, "All sources"). The raw name is the block's `tool_name`.
 
 ### 2.3 Rules that hold for the core
 
 - Arrival order is only a hint (contract §6). Pair `tool.pre` ↔ `tool.post` by (`session`, `agent` or root, `tool_call`). Either may arrive first (X6-009 arrives after a later turn's stop).
-- `agent` absent means the root thread; present means the event belongs to that subagent/child.
-- `turn.start`, `tool.pre`, `permission.request` and `agent.start` mean "active". `turn.stop` means a root turn completed. Which turn it closes, and how a turn ends otherwise, is source-specific (§3.3, §4.3).
-- `permission.request` has no `tool_call` in either source (C3-006, X2-004). Matching it is source-specific.
+- `agent` absent means the root thread of its `session`; present means the event belongs to that subagent/child.
+- `turn.start`, `tool.pre`, `permission.request` and `agent.start` mean "active". `turn.stop` means a root turn completed. Which turn it closes, and how a turn ends otherwise, is source-specific (§3.3, §4.3, §13.3).
+- `permission.request` has no `tool_call` in any source that has it (C3-006, X2-004). Matching it is source-specific.
+- **Antigravity differs from these rules in two places:**
+  1. **A subagent is a session of its own.** It runs as its own conversation: its events carry its own `session` and never `agent` (§13.2), so they look like a root's, its `turn.stop` included (A1-039, A2-037, A2-039). §13.3 says how to link it to its parent.
+  2. **Not every `turn.stop` ends the turn.** One with `fully_idle: false` (A1-030, A2-021) leaves it open while subagents run; their messages wake the conversation and continue that turn (A1-033), which ends at a `turn.stop` with `fully_idle: true` (A1-043).
 
 ## 3. Claude Code (`claude_code`)
 
@@ -372,46 +375,52 @@ fixtures/<source>/<version>/<run>/
 
 | | Provided by the mapping | App work |
 |---|---|---|
-| Root/subagent attribution | core `agent` | – |
+| Root/subagent attribution | core `agent`; Antigravity: none, a subagent is a session of its own (§2.3) | Antigravity: linking the subagent's session to its parent (row below) |
 | Tool pairing | core `tool_call` | pairing across files |
 | Permission ↔ call | the match fields (§3.3, §4.3) | matching, ambiguity |
 | Who answers a permission, Codex | `turn_id`, `rollout_path` | reading `turn_context.approvals_reviewer` from the rollout (§4.3) |
 | Effort, Codex | `turn_id`, `rollout_path` | reading `turn_context.effort` from the rollout (§4.3) |
 | Subagent ↔ spawn, Claude Code | `spawned_agent` on the `Agent` post; `parent_tool_use_id` once sent | earlier link via `meta.json` |
 | Child ↔ spawn, Codex | `spawn_task`, child `rollout_path` | reading `session_meta` from the rollout |
-| Turn/agent state | block kinds and turn IDs | sticky state, timeouts |
-| Liveness | Claude Code `session.end`; session status `state` (§12) | `pid` checks, file presence, Codex timeouts |
+| Subagent ↔ parent, Antigravity | `message_recipient` on the subagent's `send_message` (A1-031, A2-025), the only link in the payloads; `last_user_input: ""` marks a subagent's conversation in the captures (A1-025; The Collective also allows for a root conversation started without text); `spawn_*` on the parent's `invoke_subagent` call (A1-023) | linking before the subagent's first `send_message` and matching it to its spawn call, through the transcripts: the parent transcript's step whose `step_index` equals the call's `step_idx` names the child's `conversationId` (A1-023 ↔ A1's step 12, A2-005 and A2-008 ↔ A2's steps 3 and 4), the child's step 0 names `sender=<parent>` (§13.3). No payload links a spawn call to its subagent; The Collective matches them by comparing `spawn_prompt` with the prompt the child's transcript names |
+| Tool outcome, Antigravity | `error` on `tool.post`, `""` also on a nonzero shell exit (A1-018, `sh -c "exit 7"`) | reading the exit code from `transcript_path`: the step whose `step_index` equals the call's `step_idx` (A1-017/018 at `step_idx` 9 ↔ A1's step 9: `Command exited with code 7`) |
+| Calls and turns ended by a denial or interrupt, Antigravity | `tool.pre` with `tool_call`; `invocation.pre` with `invocation_num` | closing the open calls and the turn: no `tool.post`, `invocation.post` or `turn.stop` comes (A3-010 denied, A4-003 `Esc` mid-tool); close them on the next `invocation.pre` with `invocation_num: 0`, else after a timeout |
+| Turn/agent state | block kinds and turn IDs; Antigravity `invocation_num`, `fully_idle` | sticky state, timeouts |
+| Liveness | Claude Code `session.end`; session status `state` (§12) | `pid` checks, file presence, Codex and Antigravity timeouts. Antigravity has no `SessionEnd`, and its `pid` is shared (one `agy` with its subagents; one `language_server` for every App conversation, A7), so only a timeout since the session's last event tells |
+| Effort, Antigravity | `model` (`modelName`, every hook) | splitting the effort off the end of `model` (`gemini-3.8-flash-low` → `low`, A1-001; `gemini-4-neon-high` → `high`, A7-001) |
 | Working, waiting, idle (incl. user interrupts) | Claude Code session status `state`, `waiting_for` (§12) | combining with the hook state |
 
 **What the operations can't express**, and doesn't need to:
 
 - Comparisons between fields or events (pairing, matching, sticky state). By design: the mapping is stateless.
 - String tests other than equality. "`prompt` starts with `<task-notification>` or `<agent-message `" (C2-021, S6-025) stays an app rule on `prompt`.
-- Anything in side files (`meta.json`, rollouts).
+- Splitting a string. Antigravity's effort is the suffix of `model`; taking it off stays an app rule on `model`.
+- Anything in side files (`meta.json`, rollouts, Antigravity transcripts).
 
-Every target field in §2–§4 is expressed with the operations of §5.1; none needed code.
+Every target field in §2–§4 and §13 is expressed with the operations of §5.1; none needed code.
 
 ## 9. Review from both apps' view
 
-Checked against today's logic in The Collective (`ClaudeCodeAdapter.swift`) and Unimatrix Zero (`docs/decisions.md` §29):
+Checked against today's logic in The Collective (`ClaudeCodeAdapter.swift`; for Antigravity `AntigravityAdapter.swift`) and Unimatrix Zero (`docs/decisions.md` §11, §20; earlier `docs/history/decisions-v1.md` §29). Unimatrix Zero has no subspace reader yet, for any source; it will port The Collective's logic (§11), and will pair a session with its terminal pane by the envelope `pid`, which for the Antigravity CLI is the `agy` process (its §20, contract §4).
 
 | Need | Target fields |
 |---|---|
-| Session start, `cwd`, end | core `session.start`, `cwd`; Claude Code `session.end`, `end_reason` |
-| Session model | Claude Code `model`, `to_model`, carried over per `pid` on `clear` (§3.3 "Session model") |
-| Effort level per agent | Claude Code `effort`, from the agent's latest event that has it (§3.3 "Effort"); Codex: none in the hooks; `turn_id` and `rollout_path`, for reading the turn's `turn_context.effort` from the rollout (§4.3 "Effort") |
-| Prompt text, notification prompts | block `prompt`; Claude Code `<task-notification>` / `<agent-message ` prefix |
-| Tool activity and a one-line detail | core `tool.pre`, `tool`; block `tool_name`, `tool_input` (`file_path`, …); `command` in both sources, Claude Code `command_description` |
+| Session start, `cwd`, end | core `session.start`, `cwd`; Claude Code `session.end`, `end_reason`; Antigravity: no end, and no `session.start` on a resume (A5-001), so any event may open a session |
+| Session model | Claude Code `model`, `to_model`, carried over per `pid` on `clear` (§3.3 "Session model"); Antigravity `model`, on every hook |
+| Effort level per agent | Claude Code `effort`, from the agent's latest event that has it (§3.3 "Effort"); Codex: none in the hooks; `turn_id` and `rollout_path`, for reading the turn's `turn_context.effort` from the rollout (§4.3 "Effort"); Antigravity: the suffix of `model`, app work (§8) |
+| Turn start and end | core `turn.start`, `turn.stop`; Antigravity: **no core `turn.start`**. A turn starts with block `invocation.pre` at `invocation_num: 0` (core `other`) and ends with `turn.stop` at `fully_idle: true`. After `fully_idle: false` (A1-030, A2-021), the next `invocation.pre` at `invocation_num: 0` with the same `last_user_input` is the wakeup by the subagents' messages and continues the turn (A1-033) |
+| Prompt text, notification prompts | block `prompt`; Claude Code `<task-notification>` / `<agent-message ` prefix; Antigravity `last_user_input` (`""` in a subagent's conversation, A1-025) |
+| Tool activity and a one-line detail | core `tool.pre`, `tool`; block `tool_name`, `tool_input` (`file_path`, …); `command` in all three sources, Claude Code and Antigravity `command_description`; Antigravity `file_path` of `read_file`, `spawn_role` / `spawn_type` of `invoke_subagent` |
 | Tool pairing, late pre | core `tool_call` |
-| Subagent tree, title, prompt, background, model | core `agent`; Claude Code `spawn_*`, `spawned_agent`, `spawned_async`, `spawned_model`; Codex `spawn_name`, `spawn_task` |
+| Subagent tree, title, prompt, background, model | core `agent`; Claude Code `spawn_*`, `spawned_agent`, `spawned_async`, `spawned_model`; Codex `spawn_name`, `spawn_task`; Antigravity: no core `agent` (a subagent is a conversation of its own); `message_recipient`, `spawn_type`, `spawn_role`, `spawn_prompt`, `spawn_model` (`inherit`, A1-023, or absent, A2-005), the subagent's own `model` (§8 for the link) |
 | Internal agents | Claude Code `agent_type: ""` |
-| Waiting for the user | core `permission.request`; Claude Code `notification_type`; Codex: unless the rollout names the automatic reviewer (§4.3) |
+| Waiting for the user | core `permission.request`; Claude Code `notification_type`; Codex: unless the rollout names the automatic reviewer (§4.3); Antigravity: **none**. `tool.pre` fires before the permission dialog (A3-003, A3-010), so a call waiting for approval looks like a running one |
 | Questions to the user and their answers | Claude Code `questions` (while open), `answers`, `annotations` on the post (§3.3 "Questions") |
-| Done | core `turn.stop` plus open agents; Claude Code `background_agents` (also ends agents stopped by the user, which send no `agent.stop`) |
+| Done | core `turn.stop` plus open agents; Claude Code `background_agents` (also ends agents stopped by the user, which send no `agent.stop`); Antigravity `fully_idle: true` (A1-043); a non-empty `error` on it is read as a failed turn by The Collective, unobserved (§10) |
 | Background shells, count and description | Claude Code `background_shells`, `spawned_shell`; session status `shell` (§12.2) |
 | Background sessions and their job | Claude Code session status `process_kind` (`bg`), `job_id` (to offer `claude attach <job_id>`, §12.1) |
-| Touched files | Claude Code `file_path` of `Write`/`Edit` (S13-008, S13-011); Codex writes through the shell without a path (X2-003) |
-| Transcript paths | Claude Code `transcript_path`, `agent_transcript_path`; Codex `rollout_path`, `parent_rollout_path` |
+| Touched files | Claude Code `file_path` of `Write`/`Edit` (S13-008, S13-011); Codex writes through the shell without a path (X2-003); Antigravity: no writing tool captured |
+| Transcript paths | Claude Code `transcript_path`, `agent_transcript_path`; Codex `rollout_path`, `parent_rollout_path`; Antigravity `transcript_path`, `artifact_dir` |
 
 Anything else an app wants is still in `payload`; reading it there couples that app to the agent's format again, so the better path is to ask for a target field.
 
@@ -438,9 +447,21 @@ Anything else an app wants is still in `payload`; reading it there couples that 
 - There is no session end and no background snapshot.
 - Code-mode and MCP tool names are unobserved.
 
-**Both**
+**Antigravity**
+- Captured on macOS arm64 only; Linux, WSL and native Windows are unobserved (contract §10).
+- Captured are CLI 1.5.16 / 1.5.17 and Desktop App 2.35.1 only; other versions and `antigravity-ide` are unobserved.
+- `termination_reason` is `NO_TOOL_CALL` on all 12 `Stop` events of the fixtures; the meaning of any other value is unknown.
+- `continuation_active` is `false` on all 12 `Stop` events; `true` is unobserved and its meaning unknown.
+- `error` is `""` on every `tool.post` and `turn.stop` of the fixtures, also after a nonzero shell exit (A1-018). What a non-empty value means, and whether a failed turn sets it, is unobserved.
+- No hook says that a call waits for a permission, was denied, or was interrupted (A3, A4); apps close such calls and turns on the next turn or a timeout (§8), and can't show the wait.
+- The effort as the suffix of `model` rests on two model IDs (`gemini-3.8-flash-low`, `gemini-4-neon-high`); other levels, a model without an effort suffix, and a model switch within a conversation are unobserved.
+- A core `turn.stop` with `fully_idle: false` doesn't end the turn (§2.3); apps that close turns on the core kind alone close it too early. `fully_idle: false` is observed only while subagents run (A1-030, A2-021); background shell commands and `/swarm` are unobserved.
+- Captured tools are `read_file`, `run_command`, `invoke_subagent`, `send_message` and `update_steps`; writing tools and MCP tools are unobserved, so there are no touched files.
+- In the payloads a subagent names its parent only through `send_message`, and no payload links a spawn call to its subagent; one that sends no message is linked only through the transcripts (§8).
+
+**All sources**
 - `parse: "json"` and `each` (projecting array elements) are the only transforms. If a future payload needs another one (say, splitting a string), it is a new rule key, and older interpreters leave that field absent until they learn it.
-- The core is deliberately small. A field moves into the core only once both sources show the same meaning in a capture.
+- The hook-event core (§2) is deliberately small. A field, kind or tool category moves into it only once at least two sources show the same meaning in a capture. A source without it never yields it: Claude Code and Codex yield every core kind and field, all three sources every tool category; of the core kinds Antigravity yields only `session.start`, `tool.pre`, `tool.post` and `turn.stop` (besides `other` and `unknown`, §13.1), and never core `agent` (§2.3).
 
 ## 11. JSON Schemas
 
@@ -538,5 +559,5 @@ Core mappings: `session` from `/conversationId`, `tool_call` from `/toolCall/id`
 - **Turns and resume:** `SessionStart` fires once on new conversations and does **not** fire on `--conversation` resume (A5-001 starts with `invocation.pre`). `invocation_num` and `execution_num` reset to `0` per turn/wakeup while `step_idx` and `initial_num_steps` increase monotonically.
 - **Tool pairing and outcomes:** pair `tool.pre` ↔ `tool.post` by (`session`, `tool_call`). `error: ""` does not guarantee exit code 0 (A1-018 for `sh -c "exit 7"`); shell exit codes live in `transcript_path`.
 - **Denials and interrupts:** denying a permission dialog (`4. No, cancel`, A3-010) or pressing `Esc` mid-tool (A4-003) emits no `tool.post`, `invocation.post` or `turn.stop`. Close open calls on the next `invocation.pre` or after a timeout.
-- **Subagents:** each subagent has its own `session` (`conversationId`) and `last_user_input: ""`. Link it to its parent via `message_recipient` on its `send_message` call (A1-031, A2-025), or earlier via the parent transcript's `invoke_subagent` step / child transcript's step 0 `sender=<parent>` (contract §6, §8). A parent `turn.stop` with `fully_idle: false` means background work is still running (A1-030, A2-019).
+- **Subagents:** each subagent has its own `session` (`conversationId`) and `last_user_input: ""`. Link it to its parent via `message_recipient` on its `send_message` call (A1-031, A2-025), or earlier via the parent transcript's `invoke_subagent` step / child transcript's step 0 `sender=<parent>` (contract §6, §8). A parent `turn.stop` with `fully_idle: false` means background work is still running (A1-030, A2-021).
 - **Liveness:** no `SessionEnd`, and Desktop App conversations share one `language_server` `pid` (A7). Infer session inactivity from a timeout, never from `pid`.
