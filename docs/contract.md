@@ -134,7 +134,7 @@ Events with empty stdin are dropped.
 | `codex` | Codex | `adapters/codex/` | §2 |
 | `antigravity` | Antigravity | `adapters/antigravity/` | §2 |
 
-**Schema:** `$ROOT/schema/envelope.v<v>.json` is the JSON Schema (draft 2020-12, `$id` `urn:subspace:envelope:v1`) of an event file with that `v`. The plugin copies it from its own `schema/` on every `SessionStart`, so it always matches the installed version; the source is `schema/` in this repo (each adapter ships a copy), and CI validates the fixtures' envelopes against it. `v` is the reference: event files carry no `$schema` field. The schema pins the envelope; for the payload it only requires `hook_event_name` (Claude Code, Codex) or `hookEventName` (Antigravity, camelCase), because the payload's format belongs to the agent (its hooks reference, and the fixtures in `fixtures/<source>/<version>/`).
+**Schema:** `$ROOT/schema/envelope.v<v>.json` is the JSON Schema (draft 2020-12, `$id` `urn:subspace:envelope:v1`) of an event file with that `v`. The plugin copies it from its own `schema/` on every `SessionStart`, so it always matches the installed version; the source is `schema/` in this repo (each adapter ships a copy), and CI validates the fixtures' envelopes against it. `v` is the reference: event files carry no `$schema` field. The schema pins the envelope; for the payload it only requires the **event name**: `hook_event_name` (Claude Code, Codex) or `hookEventName` (Antigravity, camelCase), because the payload's format belongs to the agent (its hooks reference, and the fixtures in `fixtures/<source>/<version>/`).
 
 **Path:** `events/<UTC date YYYY-MM-DD>/<ts>-<pid>-<random>.json`. The name only serves uniqueness.
 
@@ -155,7 +155,7 @@ Events with empty stdin are dropped.
 - Watch `events/` **recursively**; new day folders appear at UTC midnight and a session can span several of them.
 - Read only `*.json`; ignore names starting with a dot.
 - Never modify or delete event files. Track seen files yourself (on start, all existing files are the backlog of the last `retention_days` days).
-- Skip unknown `v`, ignore unknown `hook_event_name`, skip and log unreadable files.
+- Skip unknown `v`, ignore unknown event names (§4: `hook_event_name`; Antigravity: `hookEventName`), skip and log unreadable files.
 - Read payload values through the mapping document (§12) wherever a target field exists, instead of the agent's keys. The source-specific sections below name raw keys; their target fields are in `docs/model.md` §3–§4.
 - **Don't trust arrival order.** Async hooks run in parallel, so e.g. a `PostToolUse` can arrive before its `PreToolUse`. Sort by file mtime (nanoseconds), then name, as a hint only, and correlate via IDs. IDs and lifecycle semantics are source-specific; use the sections below.
 
@@ -257,7 +257,7 @@ Apps may read transcripts, read-only. Each agent's transcript format is internal
 
 - Removing, renaming or redefining an envelope field, or changing the layout, increases `v` and comes with a new `schema/envelope.v<v>.json`. The plugin writes one version only.
 - New **optional** envelope fields (such as `terminal`) may be added within a `v`; the schema of that `v` is extended with them. Apps ignore envelope fields they don't know and must not reject a file for having one.
-- Subscribing to new events is backwards compatible; apps ignore unknown `hook_event_name`s.
+- Subscribing to new events is backwards compatible; apps ignore unknown event names (§4).
 - Mapping documents have their own `format` version and compatibility rules (§12). A new mapping arrives with a plugin release; it never changes `v`.
 
 ## 10. Platforms
