@@ -12,7 +12,7 @@ The result of applying a mapping to one payload looks like this:
           "tool_response":"{\"task_name\":\"/root/alpha\"}","spawn_name":"alpha","spawn_task":"/root/alpha", …}}
 ```
 
-It is a small **core** with the same meaning for every source, plus **one block per source** (`claude_code`, `codex` or `antigravity`), chosen by the envelope's `source`. Each block has its own kinds, fields and correlation rules. A name is never given two meanings, not across sources and not across hooks of one source.
+It is a small **core** with the same meaning for every source (one exception, §2.3), plus **one block per source** (`claude_code`, `codex` or `antigravity`), chosen by the envelope's `source`. Each block has its own kinds, fields and correlation rules. A name is never given two meanings, not across sources and not across hooks of one source.
 
 **What the mapping solves and what it doesn't.** It answers "where is the value": a renamed, moved or newly added key is handled by changing the mapping alone. It doesn't answer "what does it mean": when an event changes its meaning or new semantics arrive (for example a link field that enables a new correlation rule), apps still change their logic.
 
@@ -42,9 +42,9 @@ It is a small **core** with the same meaning for every source, plus **one block 
 
 | Field | Type | From the payload | Meaning |
 |---|---|---|---|
-| `kind` | string, always present | `hook_event_name` via a table (§2.1) | Coarse kind with the same meaning in every source that has it, else `other`, or `unknown` |
-| `session` | non-empty string | `session_id` | The root session; also on subagent/child events (C1-009, X1-010) |
-| `agent` | non-empty string | `agent_id` | Set only on events of a subagent/child thread; absent = the root (C1-009, X1-010 vs. C1-005, X1-007) |
+| `kind` | string, always present | `hook_event_name` via a table (§2.1) | Coarse kind with the same meaning in every source that has it (one exception, §2.3), else `other`, or `unknown` |
+| `session` | non-empty string | `session_id` | The root session; also on subagent/child events (C1-009, X1-010). An Antigravity subagent has a session of its own (§13.2) |
+| `agent` | non-empty string | `agent_id` | Set only on events of a subagent/child thread; absent = the root (C1-009, X1-010 vs. C1-005, X1-007). Never set for Antigravity (§13.2) |
 | `tool_call` | non-empty string | `tool_use_id`, on `PreToolUse`/`PostToolUse` (Claude Code also `PostToolUseFailure`) | Pairs a tool call's pre and post (C1-005/016, X1-003/004) |
 | `tool` | string | `tool_name` via a table (§2.2), on `PreToolUse`, `PostToolUse`, `PermissionRequest` (Claude Code also `PostToolUseFailure`) | Coarse tool category |
 | `cwd` | string | `cwd` | Working directory, every event (C1-001, X10-001) |
@@ -55,7 +55,7 @@ It is a small **core** with the same meaning for every source, plus **one block 
 |---|---|---|---|
 | `session.start` | A session started, resumed or restarted after compaction | `SessionStart` (C1-001, C2-032) | `SessionStart` (X1-001, X2-014, X8-001) |
 | `turn.start` | A prompt starts a root turn | `UserPromptSubmit` (C1-004, C2-021) | `UserPromptSubmit` (X1-002) |
-| `turn.stop` | A root turn completed normally | `Stop` (C1-020, C2-014) | `Stop` (X1-028, X2-006) |
+| `turn.stop` | A root turn completed normally (Antigravity: only with `fully_idle: true`, §2.3) | `Stop` (C1-020, C2-014) | `Stop` (X1-028, X2-006) |
 | `tool.pre` | A tool call starts | `PreToolUse` (C1-005) | `PreToolUse` (X1-003) |
 | `tool.post` | A tool call ended; says nothing about success | `PostToolUse` (C1-011), `PostToolUseFailure` (S12-009) | `PostToolUse` (X1-004, X1-006) |
 | `permission.request` | The agent waits for an approval of a tool call | `PermissionRequest` (C3-006) | `PermissionRequest` (X2-004) |
@@ -79,9 +79,9 @@ A category exists only where a tool exists in at least two sources (§10, "All s
 ### 2.3 Rules that hold for the core
 
 - Arrival order is only a hint (contract §6). Pair `tool.pre` ↔ `tool.post` by (`session`, `agent` or root, `tool_call`). Either may arrive first (X6-009 arrives after a later turn's stop).
-- `agent` absent means the root thread; present means the event belongs to that subagent/child.
-- `turn.start`, `tool.pre`, `permission.request` and `agent.start` mean "active". `turn.stop` means a root turn completed, except an Antigravity `turn.stop` with `fully_idle: false`: that turn goes on once the subagents' messages wake the conversation (A1-030 → A1-033). Which turn it closes, and how a turn ends otherwise, is source-specific (§3.3, §4.3, §13.3). An Antigravity subagent is a session of its own without core `agent`, so its `turn.stop` looks like a root turn's (A1-039, A2-037, A2-039); §13.3 says how to link it to its parent.
-- `permission.request` has no `tool_call` in either source (C3-006, X2-004). Matching it is source-specific.
+- `agent` absent means the root thread of its `session`; present means the event belongs to that subagent/child. An Antigravity subagent is a session of its own and never has `agent`; §13.3 says how to link it to its parent.
+- `turn.start`, `tool.pre`, `permission.request` and `agent.start` mean "active". `turn.stop` means a root turn completed, except an Antigravity `turn.stop` with `fully_idle: false`: that turn goes on once the subagents' messages wake the conversation (A1-030 → A1-033). Which turn it closes, and how a turn ends otherwise, is source-specific (§3.3, §4.3, §13.3). An Antigravity subagent's `turn.stop` therefore looks like a root turn's (A1-039, A2-037, A2-039).
+- `permission.request` has no `tool_call` in any source that has it (C3-006, X2-004). Matching it is source-specific.
 
 ## 3. Claude Code (`claude_code`)
 
@@ -396,7 +396,7 @@ Every target field in §2–§4 and §13 is expressed with the operations of §5
 
 ## 9. Review from both apps' view
 
-Checked against today's logic in The Collective (`ClaudeCodeAdapter.swift`; for Antigravity `AntigravityAdapter.swift`) and Unimatrix Zero (`docs/decisions.md` §11, §20; earlier `docs/history/decisions-v1.md` §29). Unimatrix Zero has no subspace reader yet, for any source; it will port The Collective's logic (§11), and pairs a session with its terminal pane by the envelope `pid`, which for the Antigravity CLI is the `agy` process (its §20, contract §4).
+Checked against today's logic in The Collective (`ClaudeCodeAdapter.swift`; for Antigravity `AntigravityAdapter.swift`) and Unimatrix Zero (`docs/decisions.md` §11, §20; earlier `docs/history/decisions-v1.md` §29). Unimatrix Zero has no subspace reader yet, for any source; it will port The Collective's logic (§11), and will pair a session with its terminal pane by the envelope `pid`, which for the Antigravity CLI is the `agy` process (its §20, contract §4).
 
 | Need | Target fields |
 |---|---|
