@@ -74,13 +74,13 @@ Left out of the core on purpose: Claude Code's `SubagentStop` ends a subagent, w
 | `spawn_agent` | `Agent` (C1-005) | `collaborationspawn_agent` (X1-007) | `invoke_subagent` (A1-023) |
 | `other` | everything else, e.g. `Read` (C3-005) | everything else, e.g. `collaborationwait_agent` (X1-018) | everything else, e.g. `read_file` (A1-005), `send_message` (A1-031) |
 
-A category exists only where a tool exists in both sources. The raw name is the block's `tool_name`.
+A category exists only where a tool exists in at least two sources (§10, "All sources"). The raw name is the block's `tool_name`.
 
 ### 2.3 Rules that hold for the core
 
 - Arrival order is only a hint (contract §6). Pair `tool.pre` ↔ `tool.post` by (`session`, `agent` or root, `tool_call`). Either may arrive first (X6-009 arrives after a later turn's stop).
 - `agent` absent means the root thread; present means the event belongs to that subagent/child.
-- `turn.start`, `tool.pre`, `permission.request` and `agent.start` mean "active". `turn.stop` means a root turn completed. Which turn it closes, and how a turn ends otherwise, is source-specific (§3.3, §4.3).
+- `turn.start`, `tool.pre`, `permission.request` and `agent.start` mean "active". `turn.stop` means a root turn completed. Which turn it closes, and how a turn ends otherwise, is source-specific (§3.3, §4.3, §13.3). Antigravity's `turn.stop` ends the turn only with `fully_idle: true`; with `fully_idle: false` the turn goes on once the subagents' messages wake the conversation (A1-030 → A1-033).
 - `permission.request` has no `tool_call` in either source (C3-006, X2-004). Matching it is source-specific.
 
 ## 3. Claude Code (`claude_code`)
@@ -377,7 +377,7 @@ fixtures/<source>/<version>/<run>/
 | Effort, Codex | `turn_id`, `rollout_path` | reading `turn_context.effort` from the rollout (§4.3) |
 | Subagent ↔ spawn, Claude Code | `spawned_agent` on the `Agent` post; `parent_tool_use_id` once sent | earlier link via `meta.json` |
 | Child ↔ spawn, Codex | `spawn_task`, child `rollout_path` | reading `session_meta` from the rollout |
-| Subagent ↔ parent, Antigravity | `message_recipient` on the subagent's `send_message` (A1-031, A2-025), the only link in the payloads; `last_user_input: ""` marks a subagent's conversation; `spawn_*` on the parent's `invoke_subagent` call (A1-023) | linking before the subagent's first `send_message` and matching it to its spawn call, through the transcripts: the parent transcript's step whose `step_index` equals the call's `step_idx` names the child's `conversationId` (A1-023 ↔ A1's step 12, A2-005 and A2-008 ↔ A2's steps 3 and 4), the child's step 0 names `sender=<parent>` (§13.3). No payload links a spawn call to its subagent; The Collective matches them by comparing `spawn_prompt` with the prompt the child's transcript names |
+| Subagent ↔ parent, Antigravity | `message_recipient` on the subagent's `send_message` (A1-031, A2-025), the only link in the payloads; `last_user_input: ""` marks a subagent's conversation in the captures (A1-025; The Collective also allows for a root conversation started without text); `spawn_*` on the parent's `invoke_subagent` call (A1-023) | linking before the subagent's first `send_message` and matching it to its spawn call, through the transcripts: the parent transcript's step whose `step_index` equals the call's `step_idx` names the child's `conversationId` (A1-023 ↔ A1's step 12, A2-005 and A2-008 ↔ A2's steps 3 and 4), the child's step 0 names `sender=<parent>` (§13.3). No payload links a spawn call to its subagent; The Collective matches them by comparing `spawn_prompt` with the prompt the child's transcript names |
 | Tool outcome, Antigravity | `error` on `tool.post`, `""` also on a nonzero shell exit (A1-018, `sh -c "exit 7"`) | reading the exit code from `transcript_path`: the step whose `step_index` equals the call's `step_idx` (A1-017/018 at `step_idx` 9 ↔ A1's step 9: `Command exited with code 7`) |
 | Calls and turns ended by a denial or interrupt, Antigravity | `tool.pre` with `tool_call`; `invocation.pre` with `invocation_num` | closing the open calls and the turn: no `tool.post`, `invocation.post` or `turn.stop` comes (A3-010 denied, A4-003 `Esc` mid-tool); close them on the next `invocation.pre` with `invocation_num: 0`, else after a timeout |
 | Turn/agent state | block kinds and turn IDs; Antigravity `invocation_num`, `fully_idle` | sticky state, timeouts |
@@ -396,7 +396,7 @@ Every target field in §2–§4 and §13 is expressed with the operations of §5
 
 ## 9. Review from both apps' view
 
-Checked against today's logic in The Collective (`ClaudeCodeAdapter.swift`; for Antigravity `AntigravityAdapter.swift`) and Unimatrix Zero (`docs/decisions.md` §11, §20; earlier `docs/history/decisions-v1.md` §29). Unimatrix Zero has no Antigravity reader yet; it ports The Collective's logic (§11), and pairs a session with its terminal pane by the envelope `pid`, which for the Antigravity CLI is the `agy` process (its §20, contract §4).
+Checked against today's logic in The Collective (`ClaudeCodeAdapter.swift`; for Antigravity `AntigravityAdapter.swift`) and Unimatrix Zero (`docs/decisions.md` §11, §20; earlier `docs/history/decisions-v1.md` §29). Unimatrix Zero has no subspace reader yet, for any source; it will port The Collective's logic (§11), and pairs a session with its terminal pane by the envelope `pid`, which for the Antigravity CLI is the `agy` process (its §20, contract §4).
 
 | Need | Target fields |
 |---|---|
@@ -450,13 +450,13 @@ Anything else an app wants is still in `payload`; reading it there couples that 
 - `error` is `""` on every `tool.post` and `turn.stop` of the fixtures, also after a nonzero shell exit (A1-018). What a non-empty value means, and whether a failed turn sets it, is unobserved.
 - No hook says that a call waits for a permission, was denied, or was interrupted (A3, A4); apps close such calls and turns on the next turn or a timeout (§8), and can't show the wait.
 - The effort as the suffix of `model` rests on two model IDs (`gemini-3.8-flash-low`, `gemini-4-neon-high`); other levels, a model without an effort suffix, and a model switch within a conversation are unobserved.
-- `fully_idle: false` is observed only while subagents run (A1-030, A2-021); background shell commands and `/swarm` are unobserved.
+- A core `turn.stop` with `fully_idle: false` doesn't end the turn (§2.3); apps that close turns on the core kind alone close it too early. `fully_idle: false` is observed only while subagents run (A1-030, A2-021); background shell commands and `/swarm` are unobserved.
 - Captured tools are `read_file`, `run_command`, `invoke_subagent`, `send_message` and `update_steps`; writing tools and MCP tools are unobserved, so there are no touched files.
 - In the payloads a subagent names its parent only through `send_message`, and no payload links a spawn call to its subagent; one that sends no message is linked only through the transcripts (§8).
 
-**Both**
+**All sources**
 - `parse: "json"` and `each` (projecting array elements) are the only transforms. If a future payload needs another one (say, splitting a string), it is a new rule key, and older interpreters leave that field absent until they learn it.
-- The core is deliberately small. A field moves into the core only once both sources show the same meaning in a capture.
+- The core is deliberately small. A field, kind or tool category moves into the core only once at least two sources show the same meaning in a capture. A source without it never yields it: Antigravity has no core `agent`, `turn.start` or `permission.request` (§13).
 
 ## 11. JSON Schemas
 
