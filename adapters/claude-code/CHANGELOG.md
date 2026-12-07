@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.7.0](https://github.com/we-are-the-borg/subspace/compare/claude-code-1.6.0...claude-code-1.7.0) (2026-12-07)
+
+
+### Features
+
+* **contract:** terminal identifiers for Rex (REX_BLOCK, REX_SERVER) ([#53](https://github.com/we-are-the-borg/subspace/issues/53)) ([c958aa4](https://github.com/we-are-the-borg/subspace/commit/c958aa40d822e8ae5631688116e057e9997864e9)), closes [#51](https://github.com/we-are-the-borg/subspace/issues/51)
+
 ## [1.6.0](https://github.com/we-are-the-borg/subspace/compare/claude-code-1.5.0...claude-code-1.6.0) (2026-11-26)
 
 
