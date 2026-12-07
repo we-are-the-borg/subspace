@@ -53,7 +53,7 @@ It is a small **core** with the same meaning for every source (Antigravity diffe
 
 | Core `kind` | Meaning in every source that has it | Claude Code hook | Codex hook |
 |---|---|---|---|
-| `session.start` | A session started, resumed or restarted after compaction | `SessionStart` (C1-001, C2-032) | `SessionStart` (X1-001, X2-014, X8-001) |
+| `session.start` | A session started, resumed or restarted after compaction (Antigravity: only a new conversation; a `--conversation` resume sends none, A5-001, so any event may open a session, §13.3) | `SessionStart` (C1-001, C2-032) | `SessionStart` (X1-001, X2-014, X8-001) |
 | `turn.start` | A prompt starts a root turn | `UserPromptSubmit` (C1-004, C2-021) | `UserPromptSubmit` (X1-002) |
 | `turn.stop` | A root turn completed normally (Antigravity: only with `fully_idle: true`, §2.3) | `Stop` (C1-020, C2-014) | `Stop` (X1-028, X2-006) |
 | `tool.pre` | A tool call starts | `PreToolUse` (C1-005) | `PreToolUse` (X1-003) |
