@@ -42,7 +42,7 @@ It is a small **core** with the same meaning for every source, plus **one block 
 
 | Field | Type | From the payload | Meaning |
 |---|---|---|---|
-| `kind` | string, always present | `hook_event_name` via a table (§2.1) | Coarse kind with the same meaning in both sources, else `other`, or `unknown` |
+| `kind` | string, always present | `hook_event_name` via a table (§2.1) | Coarse kind with the same meaning in every source that has it, else `other`, or `unknown` |
 | `session` | non-empty string | `session_id` | The root session; also on subagent/child events (C1-009, X1-010) |
 | `agent` | non-empty string | `agent_id` | Set only on events of a subagent/child thread; absent = the root (C1-009, X1-010 vs. C1-005, X1-007) |
 | `tool_call` | non-empty string | `tool_use_id`, on `PreToolUse`/`PostToolUse` (Claude Code also `PostToolUseFailure`) | Pairs a tool call's pre and post (C1-005/016, X1-003/004) |
@@ -51,7 +51,7 @@ It is a small **core** with the same meaning for every source, plus **one block 
 
 ### 2.1 Core kinds
 
-| Core `kind` | Meaning in both sources | Claude Code hook | Codex hook |
+| Core `kind` | Meaning in every source that has it | Claude Code hook | Codex hook |
 |---|---|---|---|
 | `session.start` | A session started, resumed or restarted after compaction | `SessionStart` (C1-001, C2-032) | `SessionStart` (X1-001, X2-014, X8-001) |
 | `turn.start` | A prompt starts a root turn | `UserPromptSubmit` (C1-004, C2-021) | `UserPromptSubmit` (X1-002) |
@@ -80,7 +80,7 @@ A category exists only where a tool exists in at least two sources (§10, "All s
 
 - Arrival order is only a hint (contract §6). Pair `tool.pre` ↔ `tool.post` by (`session`, `agent` or root, `tool_call`). Either may arrive first (X6-009 arrives after a later turn's stop).
 - `agent` absent means the root thread; present means the event belongs to that subagent/child.
-- `turn.start`, `tool.pre`, `permission.request` and `agent.start` mean "active". `turn.stop` means a root turn completed. Which turn it closes, and how a turn ends otherwise, is source-specific (§3.3, §4.3, §13.3). Antigravity's `turn.stop` ends the turn only with `fully_idle: true`; with `fully_idle: false` the turn goes on once the subagents' messages wake the conversation (A1-030 → A1-033).
+- `turn.start`, `tool.pre`, `permission.request` and `agent.start` mean "active". `turn.stop` means a root turn completed, except an Antigravity `turn.stop` with `fully_idle: false`: that turn goes on once the subagents' messages wake the conversation (A1-030 → A1-033). Which turn it closes, and how a turn ends otherwise, is source-specific (§3.3, §4.3, §13.3). An Antigravity subagent is a session of its own without core `agent`, so its `turn.stop` looks like a root turn's (A1-039, A2-037, A2-039); §13.3 says how to link it to its parent.
 - `permission.request` has no `tool_call` in either source (C3-006, X2-004). Matching it is source-specific.
 
 ## 3. Claude Code (`claude_code`)
@@ -456,7 +456,7 @@ Anything else an app wants is still in `payload`; reading it there couples that 
 
 **All sources**
 - `parse: "json"` and `each` (projecting array elements) are the only transforms. If a future payload needs another one (say, splitting a string), it is a new rule key, and older interpreters leave that field absent until they learn it.
-- The core is deliberately small. A field, kind or tool category moves into the core only once at least two sources show the same meaning in a capture. A source without it never yields it: Antigravity has no core `agent`, `turn.start` or `permission.request` (§13).
+- The core is deliberately small. A field, kind or tool category moves into the core only once at least two sources show the same meaning in a capture. A source without it never yields it: of the core kinds Antigravity yields only `session.start`, `tool.pre`, `tool.post` and `turn.stop` (besides `other` and `unknown`, §13.1), and it never yields core `agent` (§13.2).
 
 ## 11. JSON Schemas
 
