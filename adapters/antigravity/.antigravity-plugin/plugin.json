@@ -2,7 +2,7 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "subspace",
   "displayName": "subspace",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Writes every hook event, unchanged, into a shared folder that local apps read. Silent exit 0, no decisions or model context.",
   "author": {
     "name": "Andreas Wehr"
