@@ -12,7 +12,7 @@ The result of applying a mapping to one payload looks like this:
           "tool_response":"{\"task_name\":\"/root/alpha\"}","spawn_name":"alpha","spawn_task":"/root/alpha", …}}
 ```
 
-It is a small **core** with the same meaning for every source (one exception, §2.3), plus **one block per source** (`claude_code`, `codex` or `antigravity`), chosen by the envelope's `source`. Each block has its own kinds, fields and correlation rules. A name is never given two meanings, not across sources and not across hooks of one source.
+It is a small **core** with the same meaning for every source (Antigravity differs in two places, §2.3), plus **one block per source** (`claude_code`, `codex` or `antigravity`), chosen by the envelope's `source`. Each block has its own kinds, fields and correlation rules. A name is never given two meanings, not across sources and not across hooks of one source.
 
 **What the mapping solves and what it doesn't.** It answers "where is the value": a renamed, moved or newly added key is handled by changing the mapping alone. It doesn't answer "what does it mean": when an event changes its meaning or new semantics arrive (for example a link field that enables a new correlation rule), apps still change their logic.
 
@@ -42,9 +42,9 @@ It is a small **core** with the same meaning for every source (one exception, §
 
 | Field | Type | From the payload | Meaning |
 |---|---|---|---|
-| `kind` | string, always present | `hook_event_name` via a table (§2.1) | Coarse kind with the same meaning in every source that has it (one exception, §2.3), else `other`, or `unknown` |
-| `session` | non-empty string | `session_id` | The root session; also on subagent/child events (C1-009, X1-010). An Antigravity subagent has a session of its own (§13.2) |
-| `agent` | non-empty string | `agent_id` | Set only on events of a subagent/child thread; absent = the root (C1-009, X1-010 vs. C1-005, X1-007). Never set for Antigravity (§13.2) |
+| `kind` | string, always present | `hook_event_name` via a table (§2.1) | Coarse kind with the same meaning in every source that has it (except Antigravity's `turn.stop`, §2.3), else `other`, or `unknown` |
+| `session` | non-empty string | `session_id` | The root session; also on subagent/child events (C1-009, X1-010). An Antigravity subagent has a session of its own (§2.3) |
+| `agent` | non-empty string | `agent_id` | Set only on events of a subagent/child thread; absent = the root (C1-009, X1-010 vs. C1-005, X1-007). Never set for Antigravity (§2.3) |
 | `tool_call` | non-empty string | `tool_use_id`, on `PreToolUse`/`PostToolUse` (Claude Code also `PostToolUseFailure`) | Pairs a tool call's pre and post (C1-005/016, X1-003/004) |
 | `tool` | string | `tool_name` via a table (§2.2), on `PreToolUse`, `PostToolUse`, `PermissionRequest` (Claude Code also `PostToolUseFailure`) | Coarse tool category |
 | `cwd` | string | `cwd` | Working directory, every event (C1-001, X10-001) |
@@ -79,9 +79,12 @@ A category exists only where a tool exists in at least two sources (§10, "All s
 ### 2.3 Rules that hold for the core
 
 - Arrival order is only a hint (contract §6). Pair `tool.pre` ↔ `tool.post` by (`session`, `agent` or root, `tool_call`). Either may arrive first (X6-009 arrives after a later turn's stop).
-- `agent` absent means the root thread of its `session`; present means the event belongs to that subagent/child. An Antigravity subagent is a session of its own and never has `agent`; §13.3 says how to link it to its parent.
-- `turn.start`, `tool.pre`, `permission.request` and `agent.start` mean "active". `turn.stop` means a root turn completed, except an Antigravity `turn.stop` with `fully_idle: false`: that turn goes on once the subagents' messages wake the conversation (A1-030 → A1-033). Which turn it closes, and how a turn ends otherwise, is source-specific (§3.3, §4.3, §13.3). An Antigravity subagent's `turn.stop` therefore looks like a root turn's (A1-039, A2-037, A2-039).
+- `agent` absent means the root thread of its `session`; present means the event belongs to that subagent/child.
+- `turn.start`, `tool.pre`, `permission.request` and `agent.start` mean "active". `turn.stop` means a root turn completed. Which turn it closes, and how a turn ends otherwise, is source-specific (§3.3, §4.3, §13.3).
 - `permission.request` has no `tool_call` in any source that has it (C3-006, X2-004). Matching it is source-specific.
+- **Antigravity differs from these rules in two places:**
+  1. **A subagent is a session of its own.** It runs as its own conversation: its events carry its own `session` and never `agent` (§13.2), so they look like a root's, its `turn.stop` included (A1-039, A2-037, A2-039). §13.3 says how to link it to its parent.
+  2. **Not every `turn.stop` ends the turn.** One with `fully_idle: false` (A1-030, A2-021) leaves it open while subagents run; their messages wake the conversation and continue that turn (A1-033), which ends at a `turn.stop` with `fully_idle: true` (A1-043).
 
 ## 3. Claude Code (`claude_code`)
 
@@ -456,7 +459,7 @@ Anything else an app wants is still in `payload`; reading it there couples that 
 
 **All sources**
 - `parse: "json"` and `each` (projecting array elements) are the only transforms. If a future payload needs another one (say, splitting a string), it is a new rule key, and older interpreters leave that field absent until they learn it.
-- The core is deliberately small. A field, kind or tool category moves into the core only once at least two sources show the same meaning in a capture. A source without it never yields it: of the core kinds Antigravity yields only `session.start`, `tool.pre`, `tool.post` and `turn.stop` (besides `other` and `unknown`, §13.1), and it never yields core `agent` (§13.2).
+- The hook-event core (§2) is deliberately small. A field, kind or tool category moves into it only once at least two sources show the same meaning in a capture. A source without it never yields it: Claude Code and Codex yield every core kind and field, all three sources every tool category; of the core kinds Antigravity yields only `session.start`, `tool.pre`, `tool.post` and `turn.stop` (besides `other` and `unknown`, §13.1), and never core `agent` (§2.3).
 
 ## 11. JSON Schemas
 
